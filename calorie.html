@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Calorie Tracker</title>
+    <style>
+        /* --- Global Styles & Variables (Minimalist B&W) --- */
+        :root {
+            --bg-color: #f8f9fa; /* Softer white background */
+            --content-bg: #ffffff;
+            --text-primary: #212529; /* Primary text, near black */
+            --text-secondary: #6c757d; /* Secondary text, gray */
+            --border-color: #e9ecef; /* Border color */
+            --button-bg: #212529;
+            --button-text: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-size: 16px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Page Container & Switching Logic --- */
+        .page {
+            display: none;
+            flex-grow: 1;
+            overflow-y: auto;
+            /* UPDATED: Increased horizontal padding for more space */
+            padding: 60px 25px 80px 25px;
+        }
+        .page.active {
+            display: block;
+        }
+
+        /* --- Bottom Navigation --- */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 65px;
+            background-color: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 1000;
+        }
+        .nav-item {
+            cursor: pointer;
+            text-align: center;
+            color: var(--text-secondary);
+            transition: color 0.2s;
+            flex: 1;
+            padding: 8px 0;
+        }
+        .nav-item.active {
+            color: var(--text-primary);
+        }
+        .nav-item.active .nav-item-label {
+            font-weight: 600;
+        }
+        .nav-item svg {
+            width: 24px;
+            height: 24px;
+            margin-bottom: 2px;
+        }
+        .nav-item-label {
+            font-size: 12px;
+        }
+
+        /* --- Common Components --- */
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            margin-bottom: 15px;
+        }
+        h2 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 25px;
+            margin-bottom: 15px;
+            color: var(--text-primary);
+        }
+        .card {
+            background-color: var(--content-bg);
+            border-radius: 16px;
+            padding: 20px;
+            /* UPDATED: Increased bottom margin for more vertical space */
+            margin-bottom: 25px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+        }
+        .button {
+            display: inline-block;
+            width: 100%;
+            padding: 15px;
+            background-color: var(--button-bg);
+            color: var(--button-text);
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .button:active {
+            transform: scale(0.98);
+        }
+        .button-outline {
+            background-color: transparent;
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 1rem;
+            background-color: #fdfdfd;
+        }
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--text-primary);
+            box-shadow: 0 0 0 3px rgba(33, 37, 41, 0.1);
+        }
+
+        /* --- Page 1: Main Page --- */
+        #main-page .total-calories-card {
+            text-align: center;
+            padding: 25px;
+        }
+        #main-page .calories-display {
+            font-size: 4rem;
+            font-weight: 700;
+            line-height: 1.1;
+            color: var(--text-primary);
+        }
+        #main-page .calories-label {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+        #daily-log-list .log-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 5px;
+            border-bottom: 1px solid var(--bg-color);
+        }
+        #daily-log-list .log-item:last-child {
+            border-bottom: none;
+        }
+        .log-item-name {
+            font-weight: 500;
+        }
+        .log-item-calories {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+        .log-item-delete {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 5px;
+            display: flex;
+            align-items: center;
+        }
+        .log-item-delete:hover {
+            color: var(--text-primary);
+        }
+        .placeholder-text {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        /* --- Floating Action Button (FAB) --- */
+        .fab {
+            position: fixed;
+            bottom: 85px; /* 65px nav + 20px space */
+            /* UPDATED: Adjusted right position to match new padding */
+            right: 25px;
+            width: 56px;
+            height: 56px;
+            background-color: var(--button-bg);
+            color: var(--button-text);
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            cursor: pointer;
+            z-index: 1001;
+            transition: transform 0.2s ease;
+        }
+        .fab:active {
+            transform: scale(0.95);
+        }
+        .fab svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        /* --- Page 2: Food Library --- */
+        #food-library-list .library-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid var(--bg-color);
+        }
+        .delete-lib-item-btn {
+            width: auto;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        /* --- Page 3: Statistics --- */
+        .stats-controls {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            background-color: var(--bg-color);
+            border-radius: 10px;
+            padding: 5px;
+            border: 1px solid var(--border-color);
+        }
+        .stats-controls button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background-color: transparent;
+            color: var(--text-secondary);
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .stats-controls button.active {
+            background-color: var(--content-bg);
+            color: var(--text-primary);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .chart-container {
+            width: 100%;
+            height: 250px;
+            padding: 20px 10px 0 10px;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            gap: 10px;
+        }
+        .chart-bar {
+            flex: 1;
+            background-color: var(--text-primary);
+            border-radius: 5px 5px 0 0;
+            position: relative;
+            transition: height 0.5s ease-out;
+        }
+        .chart-bar-label {
+            position: absolute;
+            bottom: -25px;
+            width: 100%;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+        .stats-summary {
+            text-align: center;
+            margin-top: 40px;
+        }
+        .summary-value {
+            font-size: 2rem;
+            font-weight: 600;
+        }
+
+        /* --- Add Food Modal --- */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.4);
+            justify-content: center;
+            align-items: center;
+            animation: fadeIn 0.3s;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .modal-content {
+            background-color: var(--content-bg);
+            padding: 20px;
+            border-radius: 16px;
+            width: 90%;
+            max-width: 400px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.2rem;
+        }
+        .close-button {
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            line-height: 1;
+        }
+        #modal-food-list {
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+        #modal-food-list .modal-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 5px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--bg-color);
+            transition: background-color 0.2s;
+        }
+        #modal-food-list .modal-item:hover {
+            background-color: var(--bg-color);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Page 1: Main Page -->
+    <section id="main-page" class="page active">
+        <h1 id="date-display"></h1>
+        
+        <div class="card total-calories-card">
+            <div id="total-calories-display" class="calories-display">0</div>
+            <div class="calories-label">Kcal</div>
+        </div>
+        
+        <div class="card">
+            <div id="daily-log-list">
+                <p class="placeholder-text">No entries for today. Tap the plus button to start!</p>
+            </div>
+        </div>
+        
+        <button id="fab-add-log" class="fab">
+            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 16 16">
+                <path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/>
+            </svg>
+        </button>
+    </section>
+
+    <!-- Page 2: Food Library -->
+    <section id="library-page" class="page">
+        <div class="card">
+            <h2>Add New Food</h2>
+            <form id="add-food-form">
+                <div class="input-group">
+                    <label for="food-name">Food Name</label>
+                    <input type="text" id="food-name" required>
+                </div>
+                <div class="input-group">
+                    <label for="food-calories">Calories (Kcal)</label>
+                    <input type="number" id="food-calories" required>
+                </div>
+                <button type="submit" class="button">Add to Library</button>
+            </form>
+        </div>
+        
+        <div class="card">
+            <h2>My Foods</h2>
+            <div id="food-library-list">
+                <p class="placeholder-text">Your food library is empty. Add some food to get started!</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Page 3: Statistics -->
+    <section id="stats-page" class="page">
+        <div class="stats-controls">
+            <button class="stats-view-btn active" data-view="week">Weekly</button>
+            <button class="stats-view-btn" data-view="month">Monthly</button>
+        </div>
+        <div class="card">
+            <h2 id="stats-title">This Week's Intake</h2>
+            <div id="chart-container" class="chart-container"></div>
+            <div class="stats-summary">
+                <div id="stats-average" class="summary-value">0</div>
+                <div class="calories-label">Avg Kcal / Day</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <div class="nav-item" data-page="library-page">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h7A2.5 2.5 0 0 1 14 2.5v10.528c0 .884-.898 1.527-1.764 1.445l-2.531-.267-2.096.338A.5.5 0 0 1 7 14.5v-5.214a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 0 1h-2v4.027l2.139-.34a.5.5 0 0 1 .531.114l2.39 2.441V2.5a1.5 1.5 0 0 0-1.5-1.5h-7A1.5 1.5 0 0 0 3 2.5V14c0 .528.47.954.99.898l1.49-.15a.5.5 0 0 1 .51.498v1.153c0 .528-.47.954-.99.898l-1.49-.15A2.5 2.5 0 0 1 2 14.5V2.5z"/></svg>
+            <div class="nav-item-label">Library</div>
+        </div>
+        <div class="nav-item active" data-page="main-page">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z"/><path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z"/></svg>
+            <div class="nav-item-label">Log</div>
+        </div>
+        <div class="nav-item" data-page="stats-page">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16"><path d="M11 2a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12h.5a.5.5 0 0 1 0 1H.5a.5.5 0 0 1 0-1H1v-3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3h1V7a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7h1V2zm1 12h2V2h-2v12zm-3 0V7H7v7h2zm-4 0v-3H2v3h2z"/></svg>
+            <div class="nav-item-label">Stats</div>
+        </div>
+    </nav>
+    
+    <!-- Add Food Modal -->
+    <div id="add-food-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Select Food</h2>
+                <button id="close-modal-btn" class="close-button">&times;</button>
+            </div>
+            <div id="modal-food-list"></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const app = {
+                db: {
+                    foodLibrary: [],
+                    calorieLog: [],
+                },
+                init() {
+                    this.loadDB();
+                    this.attachEventListeners();
+                    this.showPage('main-page');
+                },
+                getLocalDateString() {
+                    const today = new Date();
+                    const year = today.getFullYear();
+                    const month = String(today.getMonth() + 1).padStart(2, '0');
+                    const day = String(today.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                },
+                loadDB() {
+                    this.db.foodLibrary = JSON.parse(localStorage.getItem('foodLibrary')) || [];
+                    this.db.calorieLog = JSON.parse(localStorage.getItem('calorieLog')) || [];
+                },
+                saveDB() {
+                    localStorage.setItem('foodLibrary', JSON.stringify(this.db.foodLibrary));
+                    localStorage.setItem('calorieLog', JSON.stringify(this.db.calorieLog));
+                },
+                showPage(pageId) {
+                    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                    document.getElementById(pageId).classList.add('active');
+                    document.querySelectorAll('.nav-item').forEach(item => {
+                        item.classList.toggle('active', item.dataset.page === pageId);
+                    });
+                    
+                    const fab = document.getElementById('fab-add-log');
+                    if (fab) {
+                        fab.style.display = (pageId === 'main-page') ? 'flex' : 'none';
+                    }
+                    
+                    this.renderPage(pageId);
+                },
+                renderPage(pageId) {
+                    switch (pageId) {
+                        case 'main-page': this.renderMainPage(); break;
+                        case 'library-page': this.renderLibraryPage(); break;
+                        case 'stats-page': this.renderStatsPage(); break;
+                    }
+                },
+                attachEventListeners() {
+                    document.querySelector('.bottom-nav').addEventListener('click', (e) => {
+                        const navItem = e.target.closest('.nav-item');
+                        if (navItem) this.showPage(navItem.dataset.page);
+                    });
+                    document.getElementById('fab-add-log').addEventListener('click', () => this.openAddFoodModal());
+                    document.getElementById('add-food-form').addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const nameInput = document.getElementById('food-name');
+                        const caloriesInput = document.getElementById('food-calories');
+                        this.addFoodToLibrary(nameInput.value, parseInt(caloriesInput.value));
+                        nameInput.value = '';
+                        caloriesInput.value = '';
+                    });
+                    document.getElementById('close-modal-btn').addEventListener('click', () => this.closeAddFoodModal());
+                    document.getElementById('add-food-modal').addEventListener('click', (e) => {
+                         if (e.target.id === 'add-food-modal') this.closeAddFoodModal();
+                    });
+                    document.getElementById('modal-food-list').addEventListener('click', (e) => {
+                        const item = e.target.closest('.modal-item');
+                        if (item) {
+                            this.addLogEntry(item.dataset.name, parseInt(item.dataset.calories));
+                            this.closeAddFoodModal();
+                        }
+                    });
+                    document.getElementById('food-library-list').addEventListener('click', (e) => {
+                        const deleteBtn = e.target.closest('.delete-lib-item-btn');
+                        if (deleteBtn) {
+                            this.removeFoodFromLibrary(deleteBtn.dataset.id);
+                        }
+                    });
+                    document.getElementById('daily-log-list').addEventListener('click', e => {
+                        const deleteBtn = e.target.closest('.log-item-delete');
+                        if(deleteBtn) {
+                            this.removeLogEntry(deleteBtn.dataset.id);
+                        }
+                    });
+                    document.querySelector('.stats-controls').addEventListener('click', e => {
+                        if (e.target.tagName === 'BUTTON') {
+                            document.querySelectorAll('.stats-view-btn').forEach(btn => btn.classList.remove('active'));
+                            e.target.classList.add('active');
+                            this.renderStatsPage(e.target.dataset.view);
+                        }
+                    });
+                },
+                renderMainPage() {
+                    const todayStr = this.getLocalDateString();
+                    const todaysLogs = this.db.calorieLog.filter(log => log.date === todayStr);
+                    const totalCalories = todaysLogs.reduce((sum, log) => sum + log.calories, 0);
+                    
+                    const dateDisplay = document.getElementById('date-display');
+                    const today = new Date();
+                    const options = { month: 'long', day: 'numeric' };
+                    dateDisplay.textContent = today.toLocaleDateString('en-US', options);
+
+                    document.getElementById('total-calories-display').textContent = totalCalories;
+                    const logList = document.getElementById('daily-log-list');
+                    logList.innerHTML = '';
+                    if (todaysLogs.length === 0) {
+                        logList.innerHTML = '<p class="placeholder-text">No entries for today. Tap the plus button to start!</p>';
+                        return;
+                    }
+                    todaysLogs.forEach(log => {
+                        const item = document.createElement('div');
+                        item.className = 'log-item';
+                        item.innerHTML = `
+                            <div>
+                                <div class="log-item-name">${log.foodName}</div>
+                                <div class="log-item-calories">${log.calories} Kcal</div>
+                            </div>
+                            <button class="log-item-delete" data-id="${log.id}">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/></svg>
+                            </button>
+                        `;
+                        logList.appendChild(item);
+                    });
+                },
+                addLogEntry(foodName, calories) {
+                    this.db.calorieLog.push({
+                        id: Date.now(),
+                        date: this.getLocalDateString(),
+                        foodName,
+                        calories
+                    });
+                    this.saveDB();
+                    this.renderMainPage();
+                },
+                removeLogEntry(logId) {
+                    this.db.calorieLog = this.db.calorieLog.filter(log => log.id != logId);
+                    this.saveDB();
+                    this.renderMainPage();
+                },
+                renderLibraryPage() {
+                    const libraryList = document.getElementById('food-library-list');
+                    libraryList.innerHTML = '';
+                    if (this.db.foodLibrary.length === 0) {
+                        libraryList.innerHTML = '<p class="placeholder-text">Your food library is empty. Add some food to get started!</p>';
+                        return;
+                    }
+                    this.db.foodLibrary.forEach(food => {
+                        const item = document.createElement('div');
+                        item.className = 'library-item';
+                        item.innerHTML = `
+                            <div>
+                                <div class="log-item-name">${food.name}</div>
+                                <div class="log-item-calories">${food.calories} Kcal</div>
+                            </div>
+                            <button class="button button-outline delete-lib-item-btn" data-id="${food.id}">Delete</button>
+                        `;
+                        libraryList.appendChild(item);
+                    });
+                },
+                addFoodToLibrary(name, calories) {
+                    if (!name || !calories || calories <= 0) {
+                        alert('Please enter a valid food name and calories!');
+                        return;
+                    }
+                    this.db.foodLibrary.push({ id: Date.now(), name, calories });
+                    this.saveDB();
+                    this.renderLibraryPage();
+                },
+                removeFoodFromLibrary(foodId) {
+                    this.db.foodLibrary = this.db.foodLibrary.filter(food => food.id != foodId);
+                    this.saveDB();
+                    this.renderLibraryPage();
+                },
+                openAddFoodModal() {
+                    const modalList = document.getElementById('modal-food-list');
+                    modalList.innerHTML = '';
+                    if (this.db.foodLibrary.length === 0) {
+                        modalList.innerHTML = '<p class="placeholder-text">Your library is empty. Please add food in the "Library" tab first.</p>';
+                    } else {
+                        this.db.foodLibrary.forEach(food => {
+                            const item = document.createElement('div');
+                            item.className = 'modal-item';
+                            item.dataset.name = food.name;
+                            item.dataset.calories = food.calories;
+                            item.innerHTML = `
+                                <span>${food.name}</span>
+                                <span>${food.calories} Kcal</span>
+                            `;
+                            modalList.appendChild(item);
+                        });
+                    }
+                    document.getElementById('add-food-modal').style.display = 'flex';
+                },
+                closeAddFoodModal() {
+                    document.getElementById('add-food-modal').style.display = 'none';
+                },
+                renderStatsPage(view = 'week') {
+                    const titleEl = document.getElementById('stats-title');
+                    const chartContainer = document.getElementById('chart-container');
+                    const averageEl = document.getElementById('stats-average');
+                    chartContainer.innerHTML = '';
+                    const logsByDate = this.db.calorieLog.reduce((acc, log) => {
+                        acc[log.date] = (acc[log.date] || 0) + log.calories;
+                        return acc;
+                    }, {});
+                    let data = [];
+                    let totalCalories = 0;
+                    if (view === 'week') {
+                        titleEl.textContent = 'Weekly Intake';
+                        const today = new Date();
+                        const dayOfWeek = today.getDay();
+                        const startOfWeek = new Date(today);
+                        startOfWeek.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+                        const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                        for (let i = 0; i < 7; i++) {
+                            const currentDate = new Date(startOfWeek);
+                            currentDate.setDate(startOfWeek.getDate() + i);
+                            const year = currentDate.getFullYear();
+                            const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+                            const day = String(currentDate.getDate()).padStart(2, '0');
+                            const dateStr = `${year}-${month}-${day}`;
+                            
+                            const calories = logsByDate[dateStr] || 0;
+                            data.push({ label: weekDays[i], value: calories });
+                            totalCalories += calories;
+                        }
+                    } else {
+                        titleEl.textContent = 'Monthly Intake';
+                        const today = new Date();
+                        const year = today.getFullYear();
+                        const month = today.getMonth();
+                        const daysInMonth = new Date(year, month + 1, 0).getDate();
+                        for (let i = 1; i <= daysInMonth; i++) {
+                            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                            const calories = logsByDate[dateStr] || 0;
+                            data.push({ label: (i % 5 === 1) ? `Day ${i}` : '', value: calories });
+                            totalCalories += calories;
+                        }
+                    }
+                    const maxCal = Math.max(...data.map(d => d.value), 1500);
+                    data.forEach(d => {
+                        const bar = document.createElement('div');
+                        bar.className = 'chart-bar';
+                        bar.style.height = `${(d.value / maxCal) * 100}%`;
+                        bar.innerHTML = `<div class="chart-bar-label">${d.label}</div>`;
+                        chartContainer.appendChild(bar);
+                    });
+                    averageEl.textContent = data.length > 0 ? Math.round(totalCalories / data.length) : 0;
+                }
+            };
+            app.init();
+        });
+    </script>
+</body>
+</html>
